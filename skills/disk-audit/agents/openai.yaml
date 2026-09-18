@@ -1,0 +1,4 @@
+interface:
+  display_name: "磁盘审计"
+  short_description: "只读扫描磁盘并生成可核验的清理建议"
+  default_prompt: "使用 $disk-audit 对 C: 进行只读审计，找出占用空间最大的安全清理候选项。"

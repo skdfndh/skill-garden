@@ -9,6 +9,7 @@
 | Skill | 用途 |
 | --- | --- |
 | [`project-context-maintainer`](skills/project-context-maintainer/README.md) | 创建并维护面向 AI 的 `AGENTS.md` 项目上下文与工作约定。 |
+| [`disk-audit`](skills/disk-audit/README.md) | 只读扫描 Windows 磁盘，区分系统、软件、个人数据与可复核清理候选。 |
 | [`repo-privacy-hardening`](skills/repo-privacy-hardening/README.md) | 扫描项目中的密钥、个人信息与内网信息，清理后将项目改造为可公开的 GitHub 仓库。 |
 | [`skill-optimizer`](skills/skill-optimizer/README.md) | 审查并改写已有 Agent Skill，优化触发范围、指令质量、边界与信息结构。 |
 
