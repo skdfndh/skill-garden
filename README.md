@@ -10,10 +10,11 @@
 | --- | --- |
 | [`project-context-maintainer`](skills/project-context-maintainer/README.md) | 创建并维护面向 AI 的 `AGENTS.md` 项目上下文与工作约定。 |
 | [`disk-audit`](skills/disk-audit/README.md) | 只读扫描 Windows 磁盘，区分系统、软件、个人数据与可复核清理候选。 |
+| [`disk-clean`](skills/disk-clean/README.md) | 配合 disk-audit，在受控试运行与确认前提下安全清理高置信度临时文件与缓存。 |
 | [`repo-privacy-hardening`](skills/repo-privacy-hardening/README.md) | 扫描项目中的密钥、个人信息与内网信息，清理后将项目改造为可公开的 GitHub 仓库。 |
 | [`skill-optimizer`](skills/skill-optimizer/README.md) | 审查并改写已有 Agent Skill，优化触发范围、指令质量、边界与信息结构。 |
 
-点进任一技能可以看到它的完整说明：解决什么问题、触发场景、使用示例、产出物与安装方式。
+每个技能的说明包含用途、触发场景、示例和安装方式。Windows 上可以用 [Skill Shelf](https://github.com/skdfndh/better-skill-manager) 将所需技能导入统一库并接入多个 Agent。
 
 ## 每个技能有两个文档
 
@@ -40,14 +41,21 @@ git clone https://github.com/skdfndh/skill-garden.git
 # Claude Code
 cp -r skill-garden/skills/repo-privacy-hardening ~/.claude/skills/
 
-# Codex 与 DSH 都读取这个目录
+# Codex
+cp -r skill-garden/skills/repo-privacy-hardening ~/.codex/skills/
+
+# DSH
 cp -r skill-garden/skills/repo-privacy-hardening ~/.agents/skills/
 ```
 
 Windows PowerShell：
 
 ```powershell
-Copy-Item -Recurse skill-garden\skills\repo-privacy-hardening "$HOME\.agents\skills\"
+# Codex
+Copy-Item -Recurse skill-garden\skills\repo-privacy-hardening "$env:USERPROFILE\.codex\skills\"
+
+# DSH
+Copy-Item -Recurse skill-garden\skills\repo-privacy-hardening "$env:USERPROFILE\.agents\skills\"
 ```
 
 放好之后，Agent 会在下一次会话开始时自动发现它，你只要用自然语言描述任务即可，例如"帮我把这个项目脱敏后传到 GitHub"。
@@ -58,6 +66,15 @@ Copy-Item -Recurse skill-garden\skills\repo-privacy-hardening "$HOME\.agents\ski
 .\skills\repo-privacy-hardening\scripts\install.ps1          # 干跑，先看会做什么
 .\skills\repo-privacy-hardening\scripts\install.ps1 -Apply   # 真正执行
 ```
+
+## 验证磁盘技能
+
+在仓库根目录运行现有的 PowerShell 回归脚本。测试使用临时样例，覆盖审计分类、HTML 报告和清理试运行的路径边界。
+
+\`\`\`powershell
+.\skills\disk-audit\scripts\Test-DiskAuditReport.ps1
+.\skills\disk-clean\scripts\Test-DiskCleanSafety.ps1
+\`\`\`
 
 ## 目录结构
 

@@ -38,4 +38,4 @@
 
 ## 当前状态
 
-- 已收录 Skill：`project-context-maintainer`、`repo-privacy-hardening`、`skill-optimizer`。
+- 已收录 Skill：`disk-audit`、`disk-clean`、`project-context-maintainer`、`repo-privacy-hardening`、`skill-optimizer`。

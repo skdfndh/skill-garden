@@ -22,16 +22,27 @@ description: "在 Windows 上只读扫描磁盘或目录，按系统关键性、
 & "<本技能目录>\scripts\Invoke-DiskAudit.ps1" -Path "C:\"
 ```
 
-脚本会扫描文件元数据，按四层目录聚合，并默认单列大于 100 MB 的文件。报告默认写入用户的 `Documents\DiskAudit`，不会覆盖已存在的报告。
+脚本会扫描文件元数据，按四层目录聚合，并默认单列大于 100 MB 的文件。默认同时输出 JSON 和同名离线 HTML；报告默认写入用户的 `Documents\DiskAudit`，不会覆盖已存在的报告。
 
 - 细查单个目录可增加 `-DetailMode AllFiles`；该模式最多保存 50,000 条文件记录，但仍会完成全部空间汇总。
 - 用 `-MinFileSizeMB` 调整大文件阈值，用 `-MaxDepth` 调整目录聚合层级。
+- 需要只输出 JSON 时使用 `-Format Json`；`-Format Html` 和 `-Format All` 都会先保留 JSON，再导出同名 HTML。
 - 读取脚本输出所列的 JSON 报告。`filesTruncated: true` 代表文件明细到达上限，不能称为完整明细。
 
 ## 解读与汇报
 
-需要解释分类或给出清理方案时，读取 [分类规则](references/classification-rules.md)。每项结论应包含路径、大小、分类、置信度、判定依据和推荐动作，并按可释放空间从高到低排列。
+需要解释分类或给出清理方案时，读取 [分类规则](references/classification-rules.md)，并严格参照 [报告模板规范](references/report-template.md) 输出双模态决策报告：
+
+1. **富文本 Markdown 决策报告（默认对话呈现）**：
+   - **资产空间看板**：只汇总当前 `summary` 中实际出现的高置信候选、开发者复核、软件管理、系统保护和待复核容量。
+   - **优先级清单**：只列出报告已有的目录或文件，附上路径、容量、置信度、理由和建议动作；不要虚构软件名称、路径或容量。
+   - **条件化 Skill 联动**：根据 [多技能协同规范](references/skill-integrations.md) 仅在证据存在时生成下游建议：
+     - 实际发现 `temporary`、`browser-cache`、`crash-dump` 或 `recycle-bin` 时，才建议 `$disk-clean -DryRun`；
+     - 实际发现 `repository-data-review` 时，才建议 `$repo-privacy-hardening` 先审查；
+     - 只有确认工程根目录且用户计划归档或删除时，才建议 `$project-context-maintainer`。
+2. **单文件 HTML 现代交互仪表盘**：
+   - 脚本默认在 `Documents\DiskAudit\` 同时导出带有深色模式、SVG 空间构成图、动态筛选搜索与离线复制降级功能的 `.html` 文件；联动卡片只随实际分类出现。在汇报结尾展示本地 HTML 报告链接，提示可直接双击在浏览器中探索。
 
 优先报告高置信的临时文件、浏览器缓存、崩溃转储、回收站内容，以及应通过卸载器处理的大型软件。个人目录、云盘同步目录、文档、照片、代码和未知数据一律要求人工确认。
 
-“价值”只表示可替代性和删除风险，不代表文件内容对用户的实际价值。若用户要清理，先列出精确目标及可逆方式，再取得单独授权；不要把扫描结果直接当作删除许可。
+“价值”只表示可替代性和删除风险，不代表文件内容对用户的实际价值。若用户要清理，引导其调用下游专项技能（如 `$disk-clean`）进行二次授权确认，不要把只读扫描结果直接当作删除许可。

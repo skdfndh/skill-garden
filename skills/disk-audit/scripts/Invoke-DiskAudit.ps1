@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string[]]$Path = @($env:SystemDrive),
     [ValidateSet('Summary', 'LargeFiles', 'AllFiles')]
@@ -11,6 +11,8 @@ param(
     [int]$MaxFileRecords = 50000,
     [ValidateRange(1, 36500)]
     [int]$StaleDays = 90,
+    [ValidateSet('Json', 'Html', 'All')]
+    [string]$Format = 'All',
     [string]$OutputPath
 )
 
@@ -179,6 +181,32 @@ function Resolve-Classification {
     $isCachePath = ($normalized.Contains('\\cache\\') -or $normalized.Contains('\\code cache\\') -or $normalized.Contains('\\gpucache\\') -or $normalized.Contains('\\cache2\\'))
     if ($isBrowserProfile -and $isCachePath) {
         return New-Classification -Category 'browser-cache' -Value 'rebuildable-user-data' -Action 'clean-through-browser-settings' -Priority 'high' -Confidence 'high' -Reason 'known browser cache location'
+    }
+
+    $isRepositoryData = $normalized -match '(^|\\)\.git(\\|$)'
+    if ($isRepositoryData) {
+        return New-Classification -Category 'repository-data-review' -Value 'source-history-and-repository-data' -Action 'review-repository-before-archive-or-maintenance' -Priority 'none' -Confidence 'high' -Reason 'path under a Git repository metadata directory'
+    }
+
+    $developerCacheRoots = @(
+        (Join-Path $userProfile '.nuget\packages'),
+        (Join-Path $userProfile '.npm'),
+        (Join-Path $localAppData 'npm-cache'),
+        (Join-Path $localAppData 'pip\Cache'),
+        (Join-Path $userProfile '.cache\pip'),
+        (Join-Path $userProfile '.gradle\caches')
+    )
+    $isNodeModules = $normalized -match '(^|\\)node_modules(\\|$)'
+    $isDeveloperCache = $isNodeModules
+    foreach ($cacheRoot in $developerCacheRoots) {
+        if (Test-PathWithin -Candidate $TargetPath -Prefix $cacheRoot) {
+            $isDeveloperCache = $true
+            break
+        }
+    }
+    if ($isDeveloperCache) {
+        $reason = if ($isNodeModules) { 'dependency tree under node_modules; verify the project is unused before rebuilding' } else { 'known developer package cache; verify active tool use before clearing' }
+        return New-Classification -Category 'developer-cache-review' -Value 'rebuildable-developer-cache-or-dependency' -Action 'review-project-before-removing' -Priority 'medium' -Confidence 'high' -Reason $reason
     }
 
     if ((Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.ProgramFiles) -or (Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.ProgramFilesX86)) {
@@ -460,8 +488,18 @@ $report = [PSCustomObject]@{
 $json = $report | ConvertTo-Json -Depth 8
 [System.IO.File]::WriteAllText($OutputPath, $json, [System.Text.UTF8Encoding]::new($false))
 
+$htmlPath = $null
+if ($Format -in @('Html', 'All')) {
+    $exporterScript = Join-Path $PSScriptRoot 'Export-DiskAuditHtml.ps1'
+    if (Test-Path -LiteralPath $exporterScript) {
+        $htmlResult = & $exporterScript -JsonReportPath $OutputPath
+        $htmlPath = $htmlResult.HtmlPath
+    }
+}
+
 [PSCustomObject]@{
     reportPath = $OutputPath
+    htmlReportPath = $htmlPath
     scannedFiles = $scannedFiles
     scannedBytes = $scannedBytes
     folderRecords = $folders.Count

@@ -1,0 +1,5 @@
+interface:
+  input:
+    description: "接收 disk-audit 的审计报告路径或指定清理范围，执行 DryRun 预演并经用户确认后执行安全清理"
+  output:
+    description: "输出已清理文件列表、释放空间大小及被跳过的锁定文件日志"

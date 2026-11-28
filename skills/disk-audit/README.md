@@ -42,9 +42,13 @@
 
 报告默认保存在 `Documents\DiskAudit`。扫描器不读取文件内容；文件名和路径仅写入本机 JSON 报告。
 
-## 输出内容
+## 输出内容与双模态呈现
 
-报告包含目录聚合、按分类汇总、大文件明细、已安装应用清单和无法读取的路径。分类代码及安全含义见 [分类规则](references/classification-rules.md)。
+扫描完成后，在 `Documents\DiskAudit` 自动生成双模态成果：
+1. **结构化 JSON 报告 (`*.json`)**：包含扫描元数据、按分类统计、目录树聚合与大文件清单。
+2. **独立交互式 HTML 仪表盘 (`*.html`)**：零网络依赖的单文件现代暗色看板，内置真实统计生成的 SVG 空间构成图、实时搜索、分类筛选和离线复制降级功能。下游 Skill 卡片只在报告检测到对应分类时出现。
+
+Agent 对话中默认依据 [报告模板规范](references/report-template.md) 输出只含当前报告证据的 Markdown 决策报告。分类代码说明见 [分类规则](references/classification-rules.md)，下游技能协同机制见 [多技能协同规范](references/skill-integrations.md)。
 
 当报告出现 `filesTruncated: true`，表示明细数量超出保护上限，不能将该文件明细视为完整清单。
 
@@ -55,8 +59,13 @@ disk-audit/
 ├── README.md
 ├── SKILL.md
 ├── agents/openai.yaml
-├── references/classification-rules.md
-└── scripts/Invoke-DiskAudit.ps1
+├── references/
+│   ├── classification-rules.md
+│   ├── report-template.md
+│   └── skill-integrations.md
+└── scripts/
+    ├── Export-DiskAuditHtml.ps1
+    └── Invoke-DiskAudit.ps1
 ```
 
 ## 许可
