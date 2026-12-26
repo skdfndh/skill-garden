@@ -2,19 +2,19 @@
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 
-这里收录可单独安装的 Agent 技能。先从下表选择任务，阅读对应的使用说明，再按[安装步骤](#怎么用)复制所需目录。
+Skill Garden 维护可独立安装的 Agent 技能。按任务查找入口，选择需要的包，保留同级依赖。Windows 上可以用 [Skill Shelf](https://github.com/skdfndh/better-skill-manager) 管理多个宿主的安装位置和版本。
 
-需要在 Windows 上管理多个 Agent 的技能版本和目录联接时，可使用 [Skill Shelf](https://github.com/skdfndh/better-skill-manager)。
+[全部技能](skills/README.md) · [安装与验证](docs/installation.md) · [运行依赖](docs/dependencies.md) · [旧版迁移](docs/migration.md) · [贡献指南](CONTRIBUTING.md)
 
-## 收录的 Skills
+## 选择入口
 
-| Skill | 用途 |
+| 任务 | 推荐入口 |
 | --- | --- |
-| [`project-context-maintainer`](skills/project-context-maintainer/README.md) | 创建并维护面向 AI 的 `AGENTS.md` 项目上下文与工作约定。 |
-| [`disk-audit`](skills/disk-audit/README.md) | 只读扫描 Windows 磁盘，区分系统、软件、个人数据与可复核清理候选。 |
-| [`disk-clean`](skills/disk-clean/README.md) | 配合 disk-audit，在受控试运行与确认前提下安全清理高置信度临时文件与缓存。 |
-| [`repo-privacy-hardening`](skills/repo-privacy-hardening/README.md) | 扫描项目中的密钥、个人信息与内网信息，清理后将项目改造为可公开的 GitHub 仓库。 |
-| [`skill-optimizer`](skills/skill-optimizer/README.md) | 审查并改写已有 Agent Skill，优化触发范围、指令质量、边界与信息结构。 |
+| 界面、开发、文档和写作 | [UI 设计](skills/ui-design/README.md) · [开发流程](skills/development-workflow/README.md) · [文档处理](skills/document-workflow/README.md) · [写作润色](skills/writing-workflow/README.md) |
+| 评价使用效果或改进单个技能 | [技能评价](skills/skill-curator/README.md) · [技能优化](skills/skill-optimizer/README.md) |
+| 交接与仓库维护 | [对话交接](skills/conversation-handoff/README.md) · [项目约定](skills/project-context-maintainer/README.md) · [公开前审查](skills/repo-privacy-hardening/README.md) |
+| 核查 Windows 磁盘空间 | [只读审计](skills/disk-audit/README.md) · [清理预览](skills/disk-clean/README.md) |
+| 沿用旧 UI 名称 | [emil-frontend](skills/emil-frontend/README.md) |
 
 ## 如何阅读技能目录
 
@@ -27,52 +27,7 @@
 
 ## 怎么用
 
-以仓库隐私检查为例，克隆后按实际使用的 Agent 选择目标目录。若已有同名技能，先比较内容和本地改动。
-
-```bash
-git clone https://github.com/skdfndh/skill-garden.git
-```
-
-然后复制你需要的技能到对应目录（按你使用的 Agent 选一个）：
-
-```bash
-# Claude Code
-cp -r skill-garden/skills/repo-privacy-hardening ~/.claude/skills/
-
-# Codex
-cp -r skill-garden/skills/repo-privacy-hardening ~/.codex/skills/
-
-# DSH
-cp -r skill-garden/skills/repo-privacy-hardening ~/.agents/skills/
-```
-
-Windows PowerShell：
-
-```powershell
-# Codex
-Copy-Item -Recurse skill-garden\skills\repo-privacy-hardening "$env:USERPROFILE\.codex\skills\"
-
-# DSH
-Copy-Item -Recurse skill-garden\skills\repo-privacy-hardening "$env:USERPROFILE\.agents\skills\"
-```
-
-放好之后，Agent 会在下一次会话开始时自动发现它，你只要用自然语言描述任务即可，例如"帮我把这个项目脱敏后传到 GitHub"。
-
-`repo-privacy-hardening` 自带安装脚本，也可以直接用它完成上述复制：
-
-```powershell
-.\skills\repo-privacy-hardening\scripts\install.ps1          # 干跑，先看会做什么
-.\skills\repo-privacy-hardening\scripts\install.ps1 -Apply   # 真正执行
-```
-
-## 验证磁盘技能
-
-在仓库根目录运行现有的 PowerShell 回归脚本。测试使用临时样例，覆盖审计分类、HTML 报告和清理试运行的路径边界。
-
-\`\`\`powershell
-.\skills\disk-audit\scripts\Test-DiskAuditReport.ps1
-.\skills\disk-clean\scripts\Test-DiskCleanSafety.ps1
-\`\`\`
+打开[安装说明](docs/installation.md)，按宿主选择技能目录。迁移期间请确认检出的版本已包含所需包。维护与测试命令见[贡献指南](CONTRIBUTING.md)。
 
 ## 目录结构
 
@@ -98,4 +53,4 @@ skill-garden/
 
 ## 许可
 
-[MIT](LICENSE) © 2026 kddsk
+[MIT](LICENSE) © 2026 kddsk 与 Skill Shelf contributors

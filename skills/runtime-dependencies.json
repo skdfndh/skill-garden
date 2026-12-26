@@ -1,0 +1,61 @@
+{
+  "development-workflow": [
+    "openspec-explore",
+    "openspec-propose",
+    "openspec-apply-change",
+    "openspec-sync-specs",
+    "openspec-archive-change",
+    "tdd",
+    "project-context-maintainer",
+    "grill-with-docs",
+    "write-swift",
+    "karpathy-guidelines",
+    "ui-design"
+  ],
+  "disk-clean": [
+    "disk-audit"
+  ],
+  "document-workflow": [
+    "pdf",
+    "pdf-ocr-skill",
+    "pptx",
+    "ppt-master",
+    "defuddle",
+    "archify",
+    "json-canvas"
+  ],
+  "emil-frontend": [
+    "ui-design"
+  ],
+  "ui-design": [
+    "animate",
+    "animate-expo",
+    "animation-vocabulary",
+    "apple-design",
+    "ask-sonner",
+    "design-taste-frontend",
+    "emil-design-eng",
+    "find-animation-opportunities",
+    "frontend-design",
+    "gsap-core",
+    "gsap-frameworks",
+    "gsap-performance",
+    "gsap-plugins",
+    "gsap-react",
+    "gsap-scrolltrigger",
+    "gsap-timeline",
+    "gsap-utils",
+    "impeccable",
+    "improve-animations",
+    "landing-page-generator",
+    "pick-ui-library",
+    "prototype",
+    "review-animations",
+    "write-swift"
+  ],
+  "writing-workflow": [
+    "humanize-chinese",
+    "writing-anti-ai",
+    "latex-thesis-zh"
+  ]
+}

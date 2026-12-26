@@ -1,3 +1,4 @@
 interface:
+  default_prompt: "请使用 $project-context-maintainer 检查项目约定，展示 AGENTS.md 建议差异并等待确认。"
   display_name: "项目上下文维护器"
   short_description: "创建并维护面向 AI 的 AGENTS.md"

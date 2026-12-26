@@ -1,0 +1,30 @@
+name: Skill Garden
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: 安装测试依赖
+        run: python -m pip install -r requirements-dev.txt
+      - name: 验证技能目录、依赖、评分和使用记录
+        run: python -m unittest discover -s tests -v
+      - name: 在临时样例中验证 Windows 磁盘技能
+        shell: powershell
+        run: |
+          & ./skills/disk-audit/scripts/Test-DiskAuditReport.ps1
+          & ./skills/disk-clean/scripts/Test-DiskCleanSafety.ps1

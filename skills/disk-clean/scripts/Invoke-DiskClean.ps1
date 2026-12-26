@@ -23,7 +23,10 @@ $BlockedPrefixes = @(
     [System.IO.Path]::Combine($env:SystemDrive, '$Recycle.Bin'),
     [System.IO.Path]::Combine($env:USERPROFILE, 'Desktop'),
     [System.IO.Path]::Combine($env:USERPROFILE, 'Documents'),
-    [System.IO.Path]::Combine($env:USERPROFILE, 'Pictures')
+    [System.IO.Path]::Combine($env:USERPROFILE, 'Pictures'),
+    [System.IO.Path]::Combine($env:USERPROFILE, 'Music'),
+    [System.IO.Path]::Combine($env:USERPROFILE, 'Videos'),
+    $env:OneDrive
 )
 $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
 $tempRoots = @(
@@ -32,6 +35,7 @@ $tempRoots = @(
 )
 $crashDumpRoot = [System.IO.Path]::Combine($localAppData, 'CrashDumps')
 $cutoffDate = (Get-Date).AddDays(-$OlderThanDays)
+$seenPaths = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $candidates = [System.Collections.Generic.List[object]]::new()
 $rejectedCandidates = [System.Collections.Generic.List[object]]::new()
 
@@ -96,6 +100,17 @@ function Test-IsAllowedCategoryPath {
         return $false
     }
 
+    # 祖先联接可能偏离已确认目录，开发依赖和版本历史只供人工复核。
+    if ($item.FullName -match '(^|\\)(\.git|node_modules)(\\|$)' -or $item.FullName.StartsWith('\\')) {
+        return $false
+    }
+    $parent = $item.Directory
+    while ($null -ne $parent) {
+        if (($parent.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            return $false
+        }
+        $parent = $parent.Parent
+    }
     if (Test-IsProtectedPath -Path $item.FullName) {
         return $false
     }
@@ -110,13 +125,14 @@ function Test-IsAllowedCategoryPath {
             return $false
         }
         'crash-dump' {
-            return Test-PathWithin -Candidate $item.FullName -Prefix $crashDumpRoot
+            return $item.Extension -eq '.dmp' -and (Test-PathWithin -Candidate $item.FullName -Prefix $crashDumpRoot)
         }
         'browser-cache' {
-            $normalized = $item.FullName.ToLowerInvariant()
-            $isBrowserProfile = ($normalized.Contains('\google\chrome\user data\') -or $normalized.Contains('\microsoft\edge\user data\') -or $normalized.Contains('\mozilla\firefox\profiles\'))
-            $isCachePath = ($normalized.Contains('\cache\') -or $normalized.Contains('\code cache\') -or $normalized.Contains('\gpucache\') -or $normalized.Contains('\cache2\'))
-            return $isBrowserProfile -and $isCachePath
+            if (-not (Test-PathWithin -Candidate $item.FullName -Prefix $localAppData)) {
+                return $false
+            }
+            $relative = $item.FullName.Substring($localAppData.Length).TrimStart('\')
+            return $relative -match '^(Google\\Chrome\\User Data|Microsoft\\Edge\\User Data|Mozilla\\Firefox\\Profiles)\\[^\\]+\\(Cache|Code Cache|GPUCache|cache2)\\'
         }
         default {
             return $false
@@ -129,7 +145,7 @@ function Add-AuditCandidate {
 
     $path = [string]$Record.path
     $category = [string]$Record.category
-    if ($category -eq 'recycle-bin') {
+    if ($category -eq 'recycle-bin' -or $path -notmatch '^[A-Za-z]:[\\/]') {
         return
     }
 
@@ -140,6 +156,7 @@ function Add-AuditCandidate {
         }
 
         $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+        if (-not $seenPaths.Add($item.FullName)) { return }
         $candidates.Add([PSCustomObject]@{
             Path = $item.FullName
             SizeBytes = [Int64]$item.Length
@@ -165,12 +182,18 @@ if ($EmptyRecycleBin -and -not ($Categories -contains 'recycle-bin')) {
     throw '-EmptyRecycleBin 只能与 recycle-bin 类别一起使用。'
 }
 
+if ($EmptyRecycleBin -and $Categories.Count -ne 1) {
+    throw '清空回收站必须单独执行，不能与移入回收站混用。'
+}
+if ($Execute -and -not $AuditReportPath -and -not $EmptyRecycleBin) {
+    throw '快速扫描仅提供预览，执行前须提供逐项确认的报告。'
+}
 if ($AuditReportPath) {
     if (-not (Test-Path -LiteralPath $AuditReportPath -PathType Leaf)) {
         throw "未找到审计报告: $AuditReportPath"
     }
 
-    $json = Get-Content -LiteralPath $AuditReportPath -Raw | ConvertFrom-Json
+    $json = Get-Content -LiteralPath $AuditReportPath -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($json.files) {
         foreach ($file in $json.files) {
             if ($Categories -contains $file.category) {
@@ -178,7 +201,7 @@ if ($AuditReportPath) {
             }
         }
     }
-} else {
+} elseif ($Categories -contains 'temporary') {
     $tempDir = [System.IO.Path]::GetTempPath().TrimEnd('\')
     if (Test-Path -LiteralPath $tempDir -PathType Container) {
         Get-ChildItem -LiteralPath $tempDir -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object {
@@ -204,14 +227,16 @@ $recycleBinRequested = $Categories -contains 'recycle-bin'
 if (-not $Execute) {
     [PSCustomObject]@{
         Mode = 'DryRun'
-        EstimatedReclaimBytes = $totalBytes
-        EstimatedReclaimMB = [Math]::Round($totalBytes / 1MB, 2)
+        CandidateBytes = $totalBytes
+        EstimatedReclaimBytes = 0
+        EstimatedReclaimMB = 0
         CandidateCount = $candidates.Count
         RejectedCandidateCount = $rejectedCandidates.Count
-        RejectedCandidates = @($rejectedCandidates)
+        RejectedCandidates = $rejectedCandidates.ToArray()
         Categories = @($Categories)
         RecycleBinRequested = $recycleBinRequested
-        Notice = '此为试运行预览模式，未执行实际删除。确认清理请在独立操作中显式添加 -Execute；回收站需同时添加 -EmptyRecycleBin。'
+        Notice = '候选字节数为逻辑大小。移入回收站后仍占用磁盘空间，清空回收站需单独确认。'
+        Candidates = $candidates.ToArray()
         SampleCandidates = @($candidates | Select-Object -First 20)
     }
     return
@@ -222,13 +247,23 @@ $cleanedCount = 0
 $failedCount = 0
 $errors = [System.Collections.Generic.List[object]]::new()
 
+if ($candidates.Count -gt 0) {
+    Add-Type -AssemblyName Microsoft.VisualBasic
+}
 foreach ($item in $candidates) {
     try {
-        if (Test-Path -LiteralPath $item.Path -PathType Leaf) {
-            Remove-Item -LiteralPath $item.Path -Force -ErrorAction Stop
-            $cleanedBytes += $item.SizeBytes
-            $cleanedCount++
+        if (-not (Test-IsAllowedCategoryPath -Path $item.Path -Category $item.Category)) {
+            throw '候选路径或文件属性已改变，已停止。'
         }
+        if ([System.IO.DriveInfo]::new([IO.Path]::GetPathRoot($item.Path)).DriveType -ne [IO.DriveType]::Fixed) {
+            throw '只支持本机固定磁盘上的回收操作。'
+        }
+        [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile(
+            $item.Path, [Microsoft.VisualBasic.FileIO.UIOption]::OnlyErrorDialogs,
+            [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin,
+            [Microsoft.VisualBasic.FileIO.UICancelOption]::ThrowException)
+        $cleanedBytes += $item.SizeBytes
+        $cleanedCount++
     }
     catch {
         $failedCount++
@@ -238,6 +273,7 @@ foreach ($item in $candidates) {
                 Error = $_.Exception.Message
             }) | Out-Null
         }
+        break
     }
 }
 
@@ -260,11 +296,12 @@ if ($recycleBinRequested -and $EmptyRecycleBin) {
 
 [PSCustomObject]@{
     Mode = 'Executed'
+    RecycledBytes = $cleanedBytes
     CleanedBytes = $cleanedBytes
     CleanedMB = [Math]::Round($cleanedBytes / 1MB, 2)
     CleanedCount = $cleanedCount
     RejectedCandidateCount = $rejectedCandidates.Count
     RecycleBinEmptied = $recycleBinEmptied
     SkippedOrLockedCount = $failedCount
-    Errors = @($errors)
+    Errors = $errors.ToArray()
 }

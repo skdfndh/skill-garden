@@ -25,7 +25,7 @@
 1. 先确认需求边界与触发场景。
 2. 创建或更新最小必要文件，避免无关模板和占位文件。
 3. 使用对应校验工具验证结构；涉及脚本时运行脚本验证行为。
-4. 同步更新根目录 README 的 Skill 索引。
+4. 提交前运行技能测试，变更依赖时同步 `skills/runtime-dependencies.json`，变更目录时同步 `skills/README.md`。
 5. 提交信息应简短、准确描述改动。
 
 ## AGENTS.md 维护策略
@@ -38,4 +38,4 @@
 
 ## 当前状态
 
-- 已收录 Skill：`disk-audit`、`disk-clean`、`project-context-maintainer`、`repo-privacy-hardening`、`skill-optimizer`。
+- 以 [skills/README.md](skills/README.md) 为准，公开自有技能在本仓库维护，管理器仅保留兼容快照。

@@ -30,9 +30,11 @@ try {
         [System.IO.File]::WriteAllBytes($fixturePath, (0..1023 | ForEach-Object { 7 }))
     }
 
-    $result = & $auditScript -Path $testRoot -DetailMode AllFiles -MaxFileRecords 100 -Format Html -OutputPath $reportPath
+    $result = & $auditScript -Path @($testRoot, (Join-Path $testRoot 'sample-project')) -DetailMode AllFiles -MaxFileRecords 100 -Format Html -OutputPath $reportPath
     $report = Get-Content -LiteralPath $result.reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $html = Get-Content -LiteralPath $result.htmlReportPath -Raw -Encoding UTF8
+    Assert-Condition ($report.scan.scannedFiles -eq 2) '嵌套目录不得重复计数。'
+    Assert-Condition ($report.folders.path -contains (Join-Path $testRoot 'sample-project\node_modules\dependency')) '聚合路径必须保留首字符和正常分隔符。'
     $nodeRecord = @($report.files | Where-Object { $_.path -eq $nodeCacheFile }) | Select-Object -First 1
     $gitRecord = @($report.files | Where-Object { $_.path -eq $gitDataFile }) | Select-Object -First 1
 
@@ -43,6 +45,13 @@ try {
     Assert-Condition -Condition ($html -notmatch 'data-skill-card="disk-clean"') -Message '不存在高置信度清理项时，不应显示 disk-clean 卡片。'
     Assert-Condition -Condition ($html -match 'data-skill-card="repo-privacy-hardening"') -Message '发现仓库数据时，应显示 repo-privacy-hardening 卡片。'
     Assert-Condition -Condition ($html -notmatch '__[A-Z_]+__') -Message 'HTML 报告不得保留未替换占位符。'
+
+    $tempFile = Join-Path $testRoot 'sample.tmp'
+    [IO.File]::WriteAllText($tempFile, 'test')
+    $check = & $auditScript -Path $testRoot -DetailMode AllFiles -Format Json -OutputPath (Join-Path $testRoot 'paths.json')
+    $paths = Get-Content -LiteralPath $check.reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $tempRecord = $paths.files | Where-Object { $_.path -eq $tempFile }
+    Assert-Condition ($tempRecord.category -eq 'temporary') '用户临时目录必须正确识别。'
 
     $quotedReportPath = Join-Path $testRoot ('report' + "'" + '$' + '(unsafe).json')
     $htmlOutputPath = Join-Path $testRoot 'quoted-report.html'
@@ -82,6 +91,11 @@ try {
 }
 finally {
     if (Test-Path -LiteralPath $testRoot) {
+        $resolved = (Resolve-Path -LiteralPath $testRoot).ProviderPath
+        if ((Split-Path -Parent $resolved) -ne ([IO.Path]::GetTempPath()).TrimEnd([char]92) -or
+            ((Get-Item -LiteralPath $resolved -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw '临时测试目录位置异常。'
+        }
         Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

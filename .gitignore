@@ -43,5 +43,9 @@ desktop.ini
 
 # 临时与日志
 *.log
+__pycache__/
+*.py[cod]
+.venv/
+*.sqlite3*
 tmp/
 temp/

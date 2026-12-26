@@ -61,6 +61,17 @@ try {
     Assert-Condition -Condition ($candidatePaths -notcontains $programFilesChild) -Message 'Program Files 子目录必须被拒绝。'
     Assert-Condition -Condition ($candidatePaths -notcontains $documentsChild) -Message 'Documents 子目录必须被拒绝。'
 
+    Assert-Condition ($result.Candidates.Count -eq 2) '必须提供完整候选。'
+    Assert-Condition ($result.CandidateBytes -eq 1280 -and $result.EstimatedReclaimBytes -eq 0) '回收文件大小不能当作已释放空间。'
+    $binPreview = & $cleanScript -Categories @('recycle-bin') -DryRun
+    Assert-Condition ($binPreview.CandidateCount -eq 0) '仅选回收站时不得附带临时文件。'
+    $mixedRejected = $false
+    try {
+        & $cleanScript -Categories @('recycle-bin','temporary') -EmptyRecycleBin -DryRun | Out-Null
+    }
+    catch { $mixedRejected = $true }
+    Assert-Condition $mixedRejected '清空回收站须独立执行。'
+
     $missingReportRejected = $false
     try {
         & $cleanScript -AuditReportPath (Join-Path $testRoot 'missing-report.json') -DryRun | Out-Null
@@ -114,9 +125,19 @@ try {
 }
 finally {
     if (Test-Path -LiteralPath $testRoot) {
+        $resolved = (Resolve-Path -LiteralPath $testRoot).ProviderPath
+        if ((Split-Path -Parent $resolved) -ne ([IO.Path]::GetTempPath()).TrimEnd([char]92) -or
+            ((Get-Item -LiteralPath $resolved -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw '临时测试目录位置异常。'
+        }
         Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
     if (Test-Path -LiteralPath $testCacheRoot) {
+        $resolved = (Resolve-Path -LiteralPath $testCacheRoot).ProviderPath
+        if ((Split-Path -Parent $resolved) -ne ($env:LOCALAPPDATA).TrimEnd([char]92) -or
+            ((Get-Item -LiteralPath $resolved -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw '临时测试目录位置异常。'
+        }
         Remove-Item -LiteralPath $testCacheRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
     if (Test-Path -LiteralPath $crashDumpPath) {
