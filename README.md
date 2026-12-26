@@ -2,7 +2,9 @@
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 
-一个持续生长的 Agent Skill 合集：把可复用的工作流写成 `SKILL.md`，让 AI 在特定场景中稳定地完成一类工作，而不是每次重新摸索。
+这里收录可单独安装的 Agent 技能。先从下表选择任务，阅读对应的使用说明，再按[安装步骤](#怎么用)复制所需目录。
+
+需要在 Windows 上管理多个 Agent 的技能版本和目录联接时，可使用 [Skill Shelf](https://github.com/skdfndh/better-skill-manager)。
 
 ## 收录的 Skills
 
@@ -14,22 +16,18 @@
 | [`repo-privacy-hardening`](skills/repo-privacy-hardening/README.md) | 扫描项目中的密钥、个人信息与内网信息，清理后将项目改造为可公开的 GitHub 仓库。 |
 | [`skill-optimizer`](skills/skill-optimizer/README.md) | 审查并改写已有 Agent Skill，优化触发范围、指令质量、边界与信息结构。 |
 
-每个技能的说明包含用途、触发场景、示例和安装方式。Windows 上可以用 [Skill Shelf](https://github.com/skdfndh/better-skill-manager) 将所需技能导入统一库并接入多个 Agent。
-
-## 每个技能有两个文档
-
-这不是重复，是给两类读者看的：
+## 如何阅读技能目录
 
 | 文件 | 读者 | 内容 |
 | --- | --- | --- |
 | `README.md` | **人** | 这个技能是干什么的、我该不该用、怎么装 |
 | `SKILL.md` | **AI Agent** | 收到任务后该怎么一步步执行 |
 
-`SKILL.md` 里是给机器读的祈使句与判定规则，直接甩给人看是错位的。想了解技能做什么看 README，想看它具体怎么工作看 `SKILL.md`。
+安装前请核对所需平台、依赖和操作范围。磁盘类技能先运行只读审计，逐项核对候选清单。
 
 ## 怎么用
 
-这些不是需要编译安装的软件包，而是**给 Agent 读的说明书**。把技能目录放进 Agent 的技能搜索路径即可：
+以仓库隐私检查为例，克隆后按实际使用的 Agent 选择目标目录。若已有同名技能，先比较内容和本地改动。
 
 ```bash
 git clone https://github.com/skdfndh/skill-garden.git
