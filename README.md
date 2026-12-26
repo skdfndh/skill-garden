@@ -27,7 +27,7 @@ Skill Garden 维护可独立安装的 Agent 技能。按任务查找入口，选
 
 ## 怎么用
 
-打开[安装说明](docs/installation.md)，按宿主选择技能目录。迁移期间请确认检出的版本已包含所需包。维护与测试命令见[贡献指南](CONTRIBUTING.md)。
+打开[安装说明](docs/installation.md)，按宿主选择技能目录。维护与测试命令见[贡献指南](CONTRIBUTING.md)。
 
 ## 目录结构
 
