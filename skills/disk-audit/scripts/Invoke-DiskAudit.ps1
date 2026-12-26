@@ -49,21 +49,9 @@ function Test-PathWithin {
         return $false
     }
 
-    $normalizedPrefix = $Prefix.TrimEnd('\\')
-    if ($normalizedPrefix -match '^[A-Za-z]:$') {
-        $normalizedPrefix = $normalizedPrefix + '\\'
-    }
-
-    if ($Candidate.Equals($normalizedPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        return $true
-    }
-
-    $separatorPrefix = $normalizedPrefix
-    if (-not $separatorPrefix.EndsWith('\\')) {
-        $separatorPrefix = $separatorPrefix + '\\'
-    }
-
-    return $Candidate.StartsWith($separatorPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+    $normalizedPrefix = $Prefix.TrimEnd('\')
+    return $Candidate.Equals($normalizedPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or
+        $Candidate.StartsWith($normalizedPrefix + '\', [System.StringComparison]::OrdinalIgnoreCase)
 }
 
 function Add-ScanError {
@@ -169,17 +157,13 @@ function Resolve-Classification {
         return New-Classification -Category 'recycle-bin' -Value 'recoverable-user-data' -Action 'empty-through-recycle-bin-ui' -Priority 'high' -Confidence 'high' -Reason 'path under recycle bin'
     }
 
-    if ((Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.UserTemp) -or (Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.LocalTemp)) {
-        return New-Classification -Category 'temporary' -Value 'rebuildable-user-data' -Action 'review-then-clean' -Priority 'high' -Confidence 'high' -Reason 'path under user temporary directory'
-    }
-
-    if (Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.CrashDumps) {
+    if ($extension -eq '.dmp' -and (Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.CrashDumps)) {
         return New-Classification -Category 'crash-dump' -Value 'diagnostic-data' -Action 'review-then-clean' -Priority 'high' -Confidence 'high' -Reason 'path under crash dump directory'
     }
 
-    $isBrowserProfile = ($normalized.Contains('\\google\\chrome\\user data\\') -or $normalized.Contains('\\microsoft\\edge\\user data\\') -or $normalized.Contains('\\mozilla\\firefox\\profiles\\'))
-    $isCachePath = ($normalized.Contains('\\cache\\') -or $normalized.Contains('\\code cache\\') -or $normalized.Contains('\\gpucache\\') -or $normalized.Contains('\\cache2\\'))
-    if ($isBrowserProfile -and $isCachePath) {
+    $isBrowserProfile = ($normalized.Contains('\google\chrome\user data\') -or $normalized.Contains('\microsoft\edge\user data\') -or $normalized.Contains('\mozilla\firefox\profiles\'))
+    $isCachePath = ($normalized.Contains('\cache\') -or $normalized.Contains('\code cache\') -or $normalized.Contains('\gpucache\') -or $normalized.Contains('\cache2\'))
+    if ($isBrowserProfile -and $isCachePath -and (Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.LocalAppData)) {
         return New-Classification -Category 'browser-cache' -Value 'rebuildable-user-data' -Action 'clean-through-browser-settings' -Priority 'high' -Confidence 'high' -Reason 'known browser cache location'
     }
 
@@ -207,6 +191,11 @@ function Resolve-Classification {
     if ($isDeveloperCache) {
         $reason = if ($isNodeModules) { 'dependency tree under node_modules; verify the project is unused before rebuilding' } else { 'known developer package cache; verify active tool use before clearing' }
         return New-Classification -Category 'developer-cache-review' -Value 'rebuildable-developer-cache-or-dependency' -Action 'review-project-before-removing' -Priority 'medium' -Confidence 'high' -Reason $reason
+    }
+
+    # 临时目录也可能包含仓库和依赖树，优先保留人工复核分类。
+    if ((Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.UserTemp) -or (Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.LocalTemp)) {
+        return New-Classification -Category 'temporary' -Value 'rebuildable-user-data' -Action 'review-then-clean' -Priority 'high' -Confidence 'high' -Reason 'path under user temporary directory'
     }
 
     if ((Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.ProgramFiles) -or (Test-PathWithin -Candidate $TargetPath -Prefix $script:AuditPaths.ProgramFilesX86)) {
@@ -252,14 +241,7 @@ function Get-AggregateFolder {
         [int]$Depth
     )
 
-    $rootPrefix = $RootPath.TrimEnd('\\')
-    if ($rootPrefix -match '^[A-Za-z]:$') {
-        $rootPrefix = $rootPrefix + '\\'
-    }
-    else {
-        $rootPrefix = $rootPrefix + '\\'
-    }
-
+    $rootPrefix = $RootPath.TrimEnd('\') + '\'
     $relativePath = $FilePath.Substring($rootPrefix.Length)
     $relativeDirectory = Split-Path -Path $relativePath -Parent
     if ([string]::IsNullOrWhiteSpace($relativeDirectory)) {
@@ -269,12 +251,7 @@ function Get-AggregateFolder {
     $parts = @($relativeDirectory -split '\\' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
     $partCount = [Math]::Min($parts.Count, $Depth)
     $folderParts = @($parts[0..($partCount - 1)])
-    $basePath = $RootPath.TrimEnd('\\')
-    if ($basePath -match '^[A-Za-z]:$') {
-        $basePath = $basePath + '\\'
-    }
-
-    return Join-Path $basePath ($folderParts -join '\\')
+    return Join-Path $RootPath ($folderParts -join '\')
 }
 
 function Get-FilePathStream {
@@ -356,6 +333,9 @@ foreach ($requestedPath in $Path) {
             throw 'Scan targets must be directories or volume roots.'
         }
 
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw '扫描根目录为重解析点，请指定真实目录。'
+        }
         if ($rootSet.Add($item.FullName)) {
             $resolvedRoots.Add($item.FullName) | Out-Null
         }
@@ -385,6 +365,14 @@ if (-not (Test-Path -LiteralPath $outputDirectory)) {
     New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
 }
 
+# 嵌套输入只统计一次。
+$scanRoots = @()
+foreach ($root in ($resolvedRoots | Sort-Object Length)) {
+    if (-not ($scanRoots | Where-Object { Test-PathWithin -Candidate $root -Prefix $_ })) {
+        $scanRoots += $root
+    }
+}
+$resolvedRoots = $scanRoots
 $folderMap = @{}
 $fileRecords = [System.Collections.Generic.List[object]]::new()
 $scannedFiles = [Int64]0
